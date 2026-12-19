@@ -1,0 +1,26 @@
+/* Read more about us + developer credit. Uses the site's own colour variables so it fits dark or white themes. */
+.introvideo__card {
+  position: relative; overflow: hidden;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(165deg, var(--surface-3), var(--surface-1));
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.introvideo__card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, #e2b24a, #1f6bff 60%, #22d3ee); }
+.introvideo__copy { max-width: 44rem; }
+.introvideo__panel { overflow: hidden; }
+.introvideo__frame {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; margin-top: 1.8rem;
+  overflow: hidden; border-radius: 18px; background: #06122e;
+  border: 2px solid rgba(226, 178, 74, 0.6);
+  box-shadow: 0 24px 60px rgba(10, 26, 68, 0.3);
+}
+.introvideo__media { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: #000; }
+.introvideo__note { padding: 1.5rem; text-align: center; color: #dbe3f7; }
+
+.footer__bottom { flex-wrap: wrap; }
+.footer__dev, .footer__devrow .footer__dev { flex-basis: 100%; margin-top: 0.4rem; padding-top: 0.9rem; border-top: 1px solid rgba(160, 190, 255, 0.14); text-align: center; letter-spacing: 0.04em; }
+.footer__dev a { color: var(--c-gold-300); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; transition: color 0.25s; }
+.footer__dev a:hover, .footer__dev a:focus-visible { color: #ffffff; }
+.footer__devrow { margin-top: 0.4rem; }

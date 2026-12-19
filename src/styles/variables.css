@@ -1,0 +1,41 @@
+:root {
+  /* Colour, electric blue + metallic gold lead; black, navy, cyan and white support */
+  --c-black: #02040a;
+  --c-navy-950: #030712;
+  --c-navy-900: #060d1f;
+  --c-navy-800: #0a1530;
+  --c-navy-700: #10204a;
+  --c-blue: #1f6bff;
+  --c-cyan: #22d3ee;
+  --c-gold: #e2b24a;
+  --c-gold-300: #f5d98a;
+  --c-gold-700: #a47a1c;
+  --c-white: #f6f8ff;
+  --c-text: #c3cbe0;
+  --c-muted: #8b95b2;
+
+  --grad-gold: linear-gradient(135deg, #f9e2a0 0%, #e2b24a 38%, #a47a1c 70%, #f1cf79 100%);
+  --grad-blue: linear-gradient(135deg, #22d3ee 0%, #1f6bff 100%);
+  --grad-brand: linear-gradient(90deg, #1f6bff, #22d3ee 50%, #e2b24a);
+
+  /* Glass */
+  --glass-bg: rgba(10, 21, 48, 0.58);
+  --glass-border: rgba(160, 190, 255, 0.16);
+  --glass-blur: 14px;
+
+  /* Typography */
+  --font-brand: 'Times New Roman', Times, 'Liberation Serif', serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Space, radius, shadow */
+  --gutter: 1.25rem;
+  --container: 1200px;
+  --nav-h: 68px;
+  --radius-sm: 10px;
+  --radius-md: 18px;
+  --radius-lg: 28px;
+  --shadow-1: 0 12px 34px rgba(0, 0, 0, 0.38);
+  --shadow-gold: 0 10px 30px rgba(226, 178, 74, 0.28);
+  --shadow-blue: 0 0 50px rgba(31, 107, 255, 0.28);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

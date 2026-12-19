@@ -1,0 +1,67 @@
+/* Mobile-first: everything above is the phone layout. These add space for bigger screens. */
+
+@media (min-width: 480px) {
+  .btn-row .btn { flex: 0 0 auto; }
+  :root { --gutter: 1.6rem; }
+}
+
+@media (min-width: 640px) {
+  .weeks { grid-template-columns: repeat(2, 1fr); }
+  .services { grid-template-columns: repeat(2, 1fr); }
+  .hero__panel { grid-template-columns: repeat(3, 1fr); gap: 0.6rem; padding: 0.5rem 1.1rem; }
+  .hero__panel li { padding: 0.7rem 0; }
+  .nav__name { font-size: 1.05rem; }
+  .nav__name-full { display: inline; }
+  .nav__cta { display: inline-flex; }
+  .chip--3 { display: inline-flex; bottom: 22%; left: -2%; animation-delay: -4s; }
+  .chip--4 { display: inline-flex; bottom: 4%; right: 2%; animation-delay: -1s; }
+}
+
+@media (min-width: 768px) {
+  :root { --gutter: 2rem; --nav-h: 76px; }
+  .insights { grid-template-columns: repeat(2, 1fr); }
+  .partners { grid-template-columns: repeat(3, 1fr); }
+  .edu__info { grid-template-columns: repeat(2, 1fr); }
+  .footer__grid { grid-template-columns: 1.7fr 1fr 1fr 1fr; }
+  .hero__scroll { display: flex; }
+  .chip--1 { left: -6%; }
+  .chip--2 { right: -8%; }
+}
+
+@media (min-width: 900px) {
+  .method { grid-template-columns: 270px 1fr; align-items: start; }
+  .method__tabs { flex-direction: column; overflow: visible; }
+  .method__tab { border-radius: 14px; text-align: left; white-space: normal; }
+  .split { grid-template-columns: 0.9fr 1.1fr; gap: 4rem; }
+  .split--reverse { grid-template-columns: 1.1fr 0.9fr; }
+  .split--reverse .split__media-wrap { order: 2; }
+  .community { grid-template-columns: 1.15fr 0.85fr; padding: 2.4rem; gap: 2.4rem; align-items: stretch; }
+  .community__media { min-height: 360px; }
+}
+
+@media (min-width: 1024px) {
+  .hero__grid { grid-template-columns: 1.1fr 0.9fr; gap: 3rem; }
+  .hero__copy { order: 1; }
+  .chip--1 { left: -12%; }
+  .chip--2 { right: -14%; }
+  .intro { grid-template-columns: 1.15fr 0.85fr; gap: 4rem; }
+  .philosophy { grid-template-columns: 0.85fr 1.15fr; gap: 4rem; }
+  .philosophy__head { position: sticky; top: calc(var(--nav-h) + 2rem); align-self: start; }
+  .signals { grid-template-columns: 1.1fr 0.9fr; gap: 4rem; }
+}
+
+@media (min-width: 1100px) {
+  .edu { grid-template-columns: 1fr 360px; gap: 3rem; }
+  .edu__figure-wrap { position: sticky; top: calc(var(--nav-h) + 1.5rem); }
+  .services { grid-template-columns: repeat(4, 1fr); }
+  .insights { grid-template-columns: repeat(3, 1fr); }
+  .insight--featured { grid-column: span 2; }
+}
+
+@media (min-width: 1280px) {
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .hero { min-height: auto; padding-bottom: 3rem; }
+  .hero__scroll { display: none; }
+}
