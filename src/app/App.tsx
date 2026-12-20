@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { Suspense, lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import RequireAuth from './RequireAuth';
@@ -28,9 +28,16 @@ const AuthCallbackPage = lazy(() => import('../pages/AuthCallbackPage'));
 const AccountPage = lazy(() => import('../pages/AccountPage'));
 const NotFound = lazy(() => import('../pages/NotFound'));
 
+const AdminPortal = lazy(() => import('../features/admin/AdminPortal'));
+const StudentPortal = lazy(() => import('../features/student/StudentPortal'));
+const PortalRedirectPage = lazy(() => import('../pages/PortalRedirectPage'));
+const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'));
 export default function App() {
   return (
     <Routes>
+      <Route path="admin/*" element={<Suspense fallback={<div className="route-wait" role="status">Loading…</div>}><AdminPortal /></Suspense>} />
+      <Route path="student/*" element={<Suspense fallback={<div className="route-wait" role="status">Loading…</div>}><StudentPortal /></Suspense>} />
+      <Route path="portal" element={<Suspense fallback={<div className="route-wait" role="status">Loading…</div>}><PortalRedirectPage /></Suspense>} />
       <Route element={<MainLayout />}>
         <Route index element={<Home />} />
         <Route path="about" element={<AboutPage />} />
@@ -62,6 +69,7 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

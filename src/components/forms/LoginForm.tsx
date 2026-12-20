@@ -24,7 +24,7 @@ export default function LoginForm() {
   const onSubmit = async (values: LoginValues) => {
     setNotice(null);
     const result = await signIn(values.email, values.password);
-    if (result.ok) navigate('/account');
+    if (result.ok) navigate('/portal');
     else setNotice({ kind: 'error', text: result.message });
   };
 

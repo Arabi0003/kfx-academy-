@@ -6,6 +6,7 @@ import FounderIntro from '../components/sections/FounderIntro';
 import FinalCta from '../components/sections/FinalCta';
 import IntroVideo from '../components/video/IntroVideo';
 
+import SiteBanner from '../components/home/SiteBanner';
 export default function Home() {
   usePageMeta({
     title: 'KFX Elite Trading Academy | Trade. Learn. Grow. Succeed.',
@@ -15,6 +16,7 @@ export default function Home() {
   return (
     <>
       <Hero />
+      <SiteBanner />
       <Welcome />
       <Programmes />
       <FounderIntro more />

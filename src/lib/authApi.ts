@@ -19,9 +19,10 @@ interface Session {
 }
 
 const env = import.meta.env as Record<string, string | undefined>;
-const BASE = (env.VITE_SUPABASE_URL ?? env.VITE_AUTH_URL ?? '').trim().replace(/\/+$/, '');
-const KEY = (env.VITE_SUPABASE_ANON_KEY ?? env.VITE_AUTH_ANON_KEY ?? '').trim();
-export const AUTH_CONFIGURED = BASE.startsWith('https://') && KEY.length > 20;
+export const AUTH_BASE = (env.VITE_SUPABASE_URL ?? env.VITE_AUTH_URL ?? '').trim().replace(/\/+$/, '');
+export const AUTH_KEY = (env.VITE_SUPABASE_ANON_KEY ?? env.VITE_AUTH_ANON_KEY ?? '').trim();
+export const AUTH_CONFIGURED = AUTH_BASE.startsWith('https://') && AUTH_KEY.length > 20;
+export const SESSION_EXPIRED_EVENT = 'kfx:session-expired';
 
 const STORE = 'kfx-session';
 const NOT_CONNECTED = 'The account service is not connected yet, so nothing was sent or saved. Please check back soon.';
@@ -57,10 +58,10 @@ function toUser(raw: unknown): AuthUser | null {
 
 async function call(path: string, init: RequestInit & { token?: string } = {}): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const { token, ...rest } = init;
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${AUTH_BASE}${path}`, {
     ...rest,
     headers: {
-      apikey: KEY,
+      apikey: AUTH_KEY,
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
@@ -90,12 +91,24 @@ function sessionFrom(data: Record<string, unknown>): Session | null {
   return null;
 }
 
-export async function signUp(input: { name: string; email: string; password: string }): Promise<AuthResult> {
+function tokenExpiresInSeconds(token: string): number {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    const exp = (JSON.parse(json) as { exp?: number }).exp;
+    return typeof exp === 'number' ? exp - Math.floor(Date.now() / 1000) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function signUp(input: { name: string; email: string; password: string; phone?: string }): Promise<AuthResult> {
   if (!AUTH_CONFIGURED) return { ok: false, message: NOT_CONNECTED };
   try {
-    const res = await call('/auth/v1/signup', {
+    const redirect = encodeURIComponent(`${window.location.origin}/auth/callback`);
+    const res = await call(`/auth/v1/signup?redirect_to=${redirect}`, {
       method: 'POST',
-      body: JSON.stringify({ email: input.email, password: input.password, data: { full_name: input.name } }),
+      body: JSON.stringify({ email: input.email, password: input.password, data: { full_name: input.name, phone: input.phone ?? '' } }),
     });
     if (!res.ok) return { ok: false, message: errorText(res.data, 'Could not create the account.') };
     const session = sessionFrom(res.data);
@@ -103,7 +116,7 @@ export async function signUp(input: { name: string; email: string; password: str
       writeSession(session);
       return { ok: true, user: session.user };
     }
-    return { ok: true, user: null, message: 'Account created. Check your email to confirm it, then log in.' };
+    return { ok: true, user: null, message: 'Account created. Check your email to confirm it, then log in. An administrator will then review your application.' };
   } catch {
     return { ok: false, message: NETWORK };
   }
@@ -114,7 +127,11 @@ export async function signIn(email: string, password: string): Promise<AuthResul
   try {
     const res = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!res.ok) {
-      return { ok: false, message: res.status === 400 ? 'Incorrect email or password.' : errorText(res.data, 'Could not log in.') };
+      if (res.status === 400) {
+        const text = errorText(res.data, '');
+        return { ok: false, message: /confirm/i.test(text) ? 'Please confirm your email address first. Check your inbox for the link.' : 'Incorrect email or password.' };
+      }
+      return { ok: false, message: errorText(res.data, 'Could not log in.') };
     }
     const session = sessionFrom(res.data);
     if (!session) return { ok: false, message: 'Could not log in.' };
@@ -128,7 +145,8 @@ export async function signIn(email: string, password: string): Promise<AuthResul
 export async function requestPasswordReset(email: string): Promise<AuthResult> {
   if (!AUTH_CONFIGURED) return { ok: false, message: NOT_CONNECTED };
   try {
-    const res = await call('/auth/v1/recover', { method: 'POST', body: JSON.stringify({ email }) });
+    const redirect = encodeURIComponent(`${window.location.origin}/reset-password`);
+    const res = await call(`/auth/v1/recover?redirect_to=${redirect}`, { method: 'POST', body: JSON.stringify({ email }) });
     if (!res.ok && res.status >= 500) return { ok: false, message: errorText(res.data, 'Could not send the reset email.') };
     return { ok: true, user: null, message: 'If an account exists for that email address, a reset link has been sent.' };
   } catch {
@@ -147,6 +165,43 @@ export async function signOut(): Promise<void> {
   }
 }
 
+let refreshing: Promise<Session | null> | null = null;
+
+async function refreshSession(): Promise<Session | null> {
+  const session = readSession();
+  if (!session) return null;
+  if (!refreshing) {
+    refreshing = (async () => {
+      try {
+        const res = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: session.refresh_token }) });
+        const next = res.ok ? sessionFrom(res.data) : null;
+        if (next) writeSession(next);
+        return next;
+      } catch {
+        return null;
+      } finally {
+        refreshing = null;
+      }
+    })();
+  }
+  return refreshing;
+}
+
+/** Returns a valid access token, refreshing it first when it is about to expire. */
+export async function getAccessToken(forceRefresh = false): Promise<string | null> {
+  const session = readSession();
+  if (!session) return null;
+  if (!forceRefresh && tokenExpiresInSeconds(session.access_token) > 60) return session.access_token;
+  const next = await refreshSession();
+  return next ? next.access_token : null;
+}
+
+/** Called when the saved session can no longer be refreshed. */
+export function expireSession(): void {
+  writeSession(null);
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+}
+
 export async function restoreSession(): Promise<AuthUser | null> {
   if (!AUTH_CONFIGURED) return null;
   const session = readSession();
@@ -154,18 +209,39 @@ export async function restoreSession(): Promise<AuthUser | null> {
   try {
     const me = await call('/auth/v1/user', { method: 'GET', token: session.access_token });
     if (me.ok) return toUser(me.data) ?? session.user;
-    const refreshed = await call('/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST',
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
-    });
-    const next = refreshed.ok ? sessionFrom(refreshed.data) : null;
-    if (next) {
-      writeSession(next);
-      return next.user;
-    }
+    const next = await refreshSession();
+    if (next) return next.user;
     writeSession(null);
     return null;
   } catch {
     return session.user; // offline: keep the saved identity until the next successful check
+  }
+}
+
+/** Change the password of the signed-in user after re-checking the current password. */
+export async function changePassword(email: string, current: string, next: string): Promise<AuthResult> {
+  if (!AUTH_CONFIGURED) return { ok: false, message: NOT_CONNECTED };
+  const check = await signIn(email, current);
+  if (!check.ok) return { ok: false, message: 'Your current password is not correct.' };
+  try {
+    const token = await getAccessToken();
+    if (!token) return { ok: false, message: 'Your session has expired. Please log in again.' };
+    const res = await call('/auth/v1/user', { method: 'PUT', token, body: JSON.stringify({ password: next }) });
+    if (!res.ok) return { ok: false, message: errorText(res.data, 'Could not change the password.') };
+    return { ok: true, user: null, message: 'Your password was changed.' };
+  } catch {
+    return { ok: false, message: NETWORK };
+  }
+}
+
+/** Finish a password recovery using the temporary token from the emailed link. */
+export async function completeRecovery(accessToken: string, newPassword: string): Promise<AuthResult> {
+  if (!AUTH_CONFIGURED) return { ok: false, message: NOT_CONNECTED };
+  try {
+    const res = await call('/auth/v1/user', { method: 'PUT', token: accessToken, body: JSON.stringify({ password: newPassword }) });
+    if (!res.ok) return { ok: false, message: errorText(res.data, 'This reset link has expired. Please request a new one.') };
+    return { ok: true, user: null, message: 'Your password was changed. You can now log in.' };
+  } catch {
+    return { ok: false, message: NETWORK };
   }
 }

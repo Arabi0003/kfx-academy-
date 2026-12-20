@@ -8,8 +8,8 @@ import PasswordInput from './PasswordInput';
 import AuthNotice, { NotConnectedNotice } from './AuthNotice';
 import type { NoticeState } from './AuthNotice';
 import { useAuth } from '../../hooks/useAuth';
-import { signUpSchema } from '../../lib/validation';
-import type { SignUpValues } from '../../lib/validation';
+import { studentSignUpSchema } from '../../lib/portalValidation';
+import type { StudentSignUpValues } from '../../lib/portalValidation';
 
 export default function SignUpForm() {
   const { signUp, configured } = useAuth();
@@ -20,17 +20,17 @@ export default function SignUpForm() {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<SignUpValues>({ resolver: zodResolver(signUpSchema) });
+  } = useForm<StudentSignUpValues>({ resolver: zodResolver(studentSignUpSchema) });
 
-  const onSubmit = async (values: SignUpValues) => {
+  const onSubmit = async (values: StudentSignUpValues) => {
     setNotice(null);
-    const result = await signUp({ name: values.name, email: values.email, password: values.password });
+    const result = await signUp({ name: values.name, email: values.email, password: values.password, phone: values.phone });
     if (!result.ok) {
       setNotice({ kind: 'error', text: result.message });
       return;
     }
     if (result.user) {
-      navigate('/account');
+      navigate('/portal');
     } else {
       reset();
       setNotice({ kind: 'success', text: result.message ?? 'Account created.' });
@@ -46,6 +46,9 @@ export default function SignUpForm() {
       <Field label="Email address" htmlFor="su-email" error={errors.email?.message}>
         <input id="su-email" className="input" type="email" autoComplete="email" aria-invalid={Boolean(errors.email)} {...register('email')} />
       </Field>
+      <Field label="Phone number" htmlFor="su-phone" error={errors.phone?.message} hint="Include your country code, for example +2348012345678.">
+        <input id="su-phone" className="input" type="tel" autoComplete="tel" aria-invalid={Boolean(errors.phone)} {...register('phone')} />
+      </Field>
       <Field label="Password" htmlFor="su-password" error={errors.password?.message} hint="At least 8 characters, with a letter and a number.">
         <PasswordInput id="su-password" autoComplete="new-password" invalid={Boolean(errors.password)} registration={register('password')} />
       </Field>
@@ -55,7 +58,9 @@ export default function SignUpForm() {
       <div className="field">
         <label className="check">
           <input type="checkbox" aria-invalid={Boolean(errors.terms)} {...register('terms')} />
-          <span>I understand KFX content is educational only and that trading involves a high risk of loss.</span>
+          <span>
+            I accept the <Link to="/terms">terms and conditions</Link> and the <Link to="/risk-disclaimer">risk disclaimer</Link>. I understand KFX content is educational only and that trading involves a high risk of loss.
+          </span>
         </label>
         {errors.terms ? (
           <p className="field__error" role="alert">
