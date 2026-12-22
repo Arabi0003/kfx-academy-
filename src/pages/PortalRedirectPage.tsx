@@ -2,6 +2,7 @@ import { Navigate } from 'react-router-dom';
 import PortalProvider from '../app/PortalProvider';
 import { useAuth } from '../hooks/useAuth';
 import { usePortal } from '../hooks/usePortal';
+import { CONTROL_ROLES } from '../types/portal';
 
 function Redirector() {
   const { user, ready } = useAuth();
@@ -15,6 +16,7 @@ function Redirector() {
   }
   if (!user) return <Navigate to="/login" replace />;
   // Staff land in the administrator dashboard, everyone else in the student portal.
+  if (portal.hasRole(CONTROL_ROLES)) return <Navigate to="/control" replace />;
   return <Navigate to={portal.isStaff ? '/admin' : '/student'} replace />;
 }
 

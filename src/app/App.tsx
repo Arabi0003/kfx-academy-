@@ -3,6 +3,8 @@ import { Route, Routes } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import RequireAuth from './RequireAuth';
 import Home from '../pages/Home';
+import MaintenanceGate from '../site/MaintenanceGate';
+import RuntimeEffects from '../site/RuntimeEffects';
 
 const AboutPage = lazy(() => import('../pages/AboutPage'));
 const EducationPage = lazy(() => import('../pages/EducationPage'));
@@ -32,13 +34,18 @@ const AdminPortal = lazy(() => import('../features/admin/AdminPortal'));
 const StudentPortal = lazy(() => import('../features/student/StudentPortal'));
 const PortalRedirectPage = lazy(() => import('../pages/PortalRedirectPage'));
 const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'));
+const ControlPortal = lazy(() => import('../features/control/ControlPortal'));
+const CmsPage = lazy(() => import('../site/CmsPage'));
 export default function App() {
   return (
+    <>
+    <RuntimeEffects />
     <Routes>
       <Route path="admin/*" element={<Suspense fallback={<div className="route-wait" role="status">Loading…</div>}><AdminPortal /></Suspense>} />
       <Route path="student/*" element={<Suspense fallback={<div className="route-wait" role="status">Loading…</div>}><StudentPortal /></Suspense>} />
       <Route path="portal" element={<Suspense fallback={<div className="route-wait" role="status">Loading…</div>}><PortalRedirectPage /></Suspense>} />
-      <Route element={<MainLayout />}>
+      <Route path="control/*" element={<Suspense fallback={<div className="route-wait" role="status">Loading…</div>}><ControlPortal /></Suspense>} />
+      <Route element={<MaintenanceGate><MainLayout /></MaintenanceGate>}>
         <Route index element={<Home />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="education" element={<EducationPage />} />
@@ -69,9 +76,11 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route path="p/:slug" element={<CmsPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+    </>
   );
 }

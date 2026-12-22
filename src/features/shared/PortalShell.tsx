@@ -19,7 +19,7 @@ export interface NavGroup {
 }
 
 interface Props {
-  variant: 'admin' | 'student';
+  variant: 'admin' | 'student' | 'control';
   title: string;
   groups: NavGroup[];
   userName: string;

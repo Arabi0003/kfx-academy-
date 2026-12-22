@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { fetchAccess } from '../lib/access';
 import { errorMessage } from '../lib/db';
 import { SESSION_EXPIRED_EVENT } from '../lib/authApi';
-import { STAFF_ROLES, canArea } from '../types/portal';
+import { CONTROL_ROLES, STAFF_ROLES, canArea } from '../types/portal';
 import type { Access, Area, Role } from '../types/portal';
 import '../styles/portal.css';
 
@@ -48,7 +48,10 @@ export default function PortalProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, [signOut]);
 
-  const refresh = useCallback(() => setNonce((n) => n + 1), []);
+  const refresh = useCallback(() => {
+    setResult(null);
+    setNonce((n) => n + 1);
+  }, []);
 
   const value = useMemo<PortalState>(() => {
     const current = result && result.uid === userId ? result : null;
@@ -59,7 +62,7 @@ export default function PortalProvider({ children }: { children: ReactNode }) {
       loading: !ready || (userId !== null && current === null),
       error: current?.error ?? null,
       expired,
-      isStaff: roles.some((r) => STAFF_ROLES.includes(r)),
+      isStaff: roles.some((r) => STAFF_ROLES.includes(r) || CONTROL_ROLES.includes(r)),
       hasRole: (wanted: Role[]) => roles.some((r) => wanted.includes(r)),
       can: (area: Area) => canArea(roles, area),
       refresh,

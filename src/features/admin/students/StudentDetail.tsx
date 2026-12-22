@@ -16,10 +16,11 @@ interface Detail {
   attendance: Row[];
   courses: Row[];
   programmes: Row[];
+  sessions: Row[];
 }
 
 async function load(id: string): Promise<Detail> {
-  const [profile, enr, history, mentorship, attendance, courses, programmes] = await Promise.all([
+  const [profile, enr, history, mentorship, attendance, courses, programmes, sessions] = await Promise.all([
     selectOne('profiles', { filters: [['id', 'eq', id]] }),
     select('enrollments', { select: '*,course:courses(title)', filters: [['user_id', 'eq', id]], order: { column: 'enrolled_at', ascending: false } }),
     select('lesson_progress', { select: '*,lesson:lessons(title,course:courses(title))', filters: [['user_id', 'eq', id], ['completed', 'eq', true]], order: { column: 'completed_at', ascending: false }, limit: 50 }),
@@ -27,6 +28,7 @@ async function load(id: string): Promise<Detail> {
     select('session_attendance', { select: '*,session:mentorship_sessions(title,starts_at)', filters: [['user_id', 'eq', id]], limit: 50 }),
     select('courses', { select: 'id,title', filters: [['status', 'eq', 'published']], order: { column: 'title' }, limit: 300 }),
     select('mentorship_programmes', { select: 'id,title', filters: [['status', 'in', ['open', 'active']]], order: { column: 'title' }, limit: 100 }),
+    select('user_sessions', { filters: [['user_id', 'eq', id]], order: { column: 'created_at', ascending: false }, limit: 10 }).catch(() => ({ rows: [] as Row[], count: null })),
   ]);
   const enrolments = await Promise.all(
     enr.rows.map(async (row) => {
@@ -38,10 +40,10 @@ async function load(id: string): Promise<Detail> {
       return { row, done, total };
     }),
   );
-  return { profile, enrolments, history: history.rows, mentorship: mentorship.rows, attendance: attendance.rows, courses: courses.rows, programmes: programmes.rows };
+  return { profile, enrolments, history: history.rows, mentorship: mentorship.rows, attendance: attendance.rows, courses: courses.rows, programmes: programmes.rows, sessions: sessions.rows };
 }
 
-export default function StudentDetail() {
+export default function StudentDetail({ basePath = '/admin' }: { basePath?: string }) {
   const { id = '' } = useParams();
   useDocTitle('Student profile');
   const q = useAsync(() => load(id), [id]);
@@ -66,7 +68,7 @@ export default function StudentDetail() {
   if (q.loading && !q.data) return <Skeleton rows={8} />;
   if (q.error) return <ErrorState message={q.error} onRetry={q.reload} />;
   const d = q.data;
-  if (!d || !d.profile) return <EmptyState title="Student not found" action={<Link className="pt-btn" to="/admin/students">Back to students</Link>} />;
+  if (!d || !d.profile) return <EmptyState title="Student not found" action={<Link className="pt-btn" to={`${basePath}/students`}>Back to students</Link>} />;
   const p = d.profile;
   const enrolledIds = new Set(d.enrolments.map((e) => str(e.row, 'course_id')));
   const joinedIds = new Set(d.mentorship.map((m) => str(m, 'programme_id')));
@@ -79,7 +81,7 @@ export default function StudentDetail() {
         subtitle={str(p, 'email')}
         actions={
           <>
-            <Link className="pt-btn" to="/admin/students">
+            <Link className="pt-btn" to={`${basePath}/students`}>
               All students
             </Link>
             {status === 'active' ? (
@@ -206,6 +208,23 @@ export default function StudentDetail() {
           )}
         </Card>
       </div>
+      <Card title="Login history">
+        {d.sessions.length === 0 ? (
+          <EmptyState title="No sign-ins recorded yet" text="Sign-ins are recorded from the moment the control centre is installed." />
+        ) : (
+          <ul className="pt-list">
+            {d.sessions.map((x) => (
+              <li key={str(x, 'id')}>
+                <span>
+                  <b>{fmtDateTime(x.created_at)}</b>
+                  <small>{str(x, 'ip') || 'address not recorded'} · {str(x, 'user_agent').slice(0, 70)}</small>
+                </span>
+                <span>{x.revoked_at ? 'Signed out remotely' : 'Last active ' + fmtDateTime(x.last_seen_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }

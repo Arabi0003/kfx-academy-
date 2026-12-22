@@ -1,0 +1,48 @@
+# Approved deployments only. The control centre dispatches this workflow after the owner approves a request.
+# Required repository secrets:
+#   FIREBASE_SERVICE_ACCOUNT   JSON key of a Firebase service account allowed to deploy Hosting
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY   public client settings used at build time
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY     server-side only, used to record the result in deployment_history
+name: Deploy to Firebase Hosting
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_id:
+        description: Deployment request id from the control centre
+        required: true
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: kfx--trading-academy
+          channelId: live
+      - name: Record the result
+        if: always()
+        run: |
+          STATUS="${{ job.status == 'success' && 'success' || 'failed' }}"
+          curl -sS -X PATCH "$SUPABASE_URL/rest/v1/deployment_history?id=eq.$DEPLOYMENT_ID" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d "{\"status\":\"$STATUS\",\"commit_sha\":\"${{ github.sha }}\",\"version\":\"${{ github.sha }}\",\"run_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\",\"finished_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"

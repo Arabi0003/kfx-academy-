@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { HERO_SLIDES } from '../../data/heroSlides';
+import { useHeroSlides } from '../../site/useHeroSlides';
+import type { HeroSlideShape } from '../../site/useHeroSlides';
 import { useIntroDone } from '../../hooks/useIntroDone';
 
-const SLIDE_MS = 7000;
 
 /**
  * Cinematic background slideshow.
@@ -11,10 +12,10 @@ const SLIDE_MS = 7000;
  * - The next image starts loading only after the current one has loaded.
  * - A slide never fades in before it has finished loading, so there are no flashes.
  */
-export default function HeroSlideshow() {
+function HeroSlideshowInner({ slides, slideMs, transition }: { slides: readonly HeroSlideShape[]; slideMs: number; transition: string }) {
   const reduce = useReducedMotion();
   const ready = useIntroDone();
-  const count = HERO_SLIDES.length;
+  const count = slides.length;
   const [shown, setShown] = useState(0);
   const [target, setTarget] = useState(0);
   const [leaving, setLeaving] = useState<number | null>(null);
@@ -45,9 +46,9 @@ export default function HeroSlideshow() {
     const t = window.setTimeout(() => {
       if (document.visibilityState === 'visible') setTarget(next);
       else setTick((v) => v + 1);
-    }, SLIDE_MS);
+    }, slideMs);
     return () => window.clearTimeout(t);
-  }, [reduce, ready, count, shown, target, next, loaded, tick]);
+  }, [reduce, ready, count, shown, target, next, loaded, tick, slideMs]);
 
   useEffect(() => {
     const onVisible = () => setTick((v) => v + 1);
@@ -66,8 +67,8 @@ export default function HeroSlideshow() {
 
   return (
     <>
-      <div className="hero__slides" aria-hidden="true">
-        {HERO_SLIDES.map((slide, i) =>
+      <div className="hero__slides" aria-hidden="true" data-transition={transition}>
+        {slides.map((slide, i) =>
           mounted.has(i) ? (
             <img
               key={slide.id}
@@ -86,7 +87,7 @@ export default function HeroSlideshow() {
       </div>
       {!reduce && count > 1 ? (
         <div className="hero__dots" role="group" aria-label="Choose a background photograph">
-          {HERO_SLIDES.map((slide, i) => (
+          {slides.map((slide, i) => (
             <button
               key={slide.id}
               type="button"
@@ -102,4 +103,10 @@ export default function HeroSlideshow() {
       ) : null}
     </>
   );
+}
+
+/** Uses the images managed in the control centre when there are active ones, otherwise the images built into the site. */
+export default function HeroSlideshow() {
+  const { slides, intervalMs, transition, source } = useHeroSlides(HERO_SLIDES);
+  return <HeroSlideshowInner key={source} slides={slides} slideMs={intervalMs} transition={transition} />;
 }

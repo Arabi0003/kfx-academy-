@@ -167,8 +167,8 @@ export async function remove(table: string, filters: Filter[]): Promise<void> {
   if (Array.isArray(data) && data.length === 0) throw new DbError('Nothing was removed. You may not have permission, or the record no longer exists.', 403);
 }
 
-export async function rpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data } = await request(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
+export async function rpc<T = unknown>(fn: string, args: Record<string, unknown> = {}, anon = false): Promise<T> {
+  const { data } = await request(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args, anon });
   return data as T;
 }
 

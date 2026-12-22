@@ -51,3 +51,11 @@ export async function signedUrl(bucket: string, path: string, expiresIn = 3600):
   if (!data.signedURL) throw new DbError('The file link could not be created.', 500);
   return `${AUTH_BASE}/storage/v1${data.signedURL}`;
 }
+
+export async function deleteObject(bucket: string, path: string): Promise<void> {
+  if (!AUTH_CONFIGURED) throw new DbError(DB_NOT_CONNECTED, 0);
+  const token = await getAccessToken();
+  if (!token) throw new DbError('Your session has expired. Please log in again.', 401);
+  const res = await fetch(`${AUTH_BASE}/storage/v1/object/${bucket}/${path}`, { method: 'DELETE', headers: { apikey: AUTH_KEY, Authorization: `Bearer ${token}` } });
+  if (!res.ok && res.status !== 404) throw new DbError('The file could not be removed from storage.', res.status);
+}

@@ -12,6 +12,7 @@ import { contactSchema, TOPICS } from '../../lib/validation';
 import type { ContactValues } from '../../lib/validation';
 import { WHATSAPP_ENABLED, whatsappLink } from '../../lib/whatsapp';
 
+import { saveContactMessage } from '../../lib/contactApi';
 /**
  * There is no mail server behind this site, so the form never pretends to "send".
  * It validates, builds the message, and lets the visitor deliver it through WhatsApp or Telegram.
@@ -39,6 +40,9 @@ export default function ContactForm() {
       .join('\n');
     setDraft(text);
     setNotice(null);
+    void saveContactMessage({ name: v.name, email: v.email ?? '', topic: v.topic, message: v.message }).then((saved) => {
+      if (saved) setNotice({ kind: 'success', text: 'Your message was received by the academy. For a faster reply you can also send it through WhatsApp or Telegram below.' });
+    });
   };
 
   const copy = async () => {

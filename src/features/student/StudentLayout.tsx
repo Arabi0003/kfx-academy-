@@ -5,8 +5,8 @@ import PortalShell from '../shared/PortalShell';
 import type { NavGroup } from '../shared/PortalShell';
 import { useAuth } from '../../hooks/useAuth';
 import { usePortal } from '../../hooks/usePortal';
-import { countRows } from '../../lib/db';
-import { ROLE_LABEL } from '../../types/portal';
+import { countRows, rpc } from '../../lib/db';
+import { CONTROL_ROLES, ROLE_LABEL } from '../../types/portal';
 
 const NAV: NavGroup[] = [
   {
@@ -87,10 +87,15 @@ function StatusGate({ status }: { status: string }) {
 
 export default function StudentLayout() {
   const { signOut } = useAuth();
-  const { access, isStaff } = usePortal();
+  const { access, isStaff, hasRole } = usePortal();
   const { pathname } = useLocation();
   const status = access?.status ?? 'pending';
   const blocked = !isStaff && status !== 'active' && !OPEN_WHILE_WAITING.some((p) => pathname === p || (p !== '/student' && pathname.startsWith(`${p}/`)));
+  const uid = access?.userId;
+  useEffect(() => {
+    if (!uid) return;
+    rpc('kfx_register_session', { p_user_agent: navigator.userAgent.slice(0, 300) }).catch(() => undefined);
+  }, [uid]);
   const primary = access?.roles[0];
   return (
     <PortalShell
@@ -103,7 +108,7 @@ export default function StudentLayout() {
       topExtra={
         <>
           {isStaff ? (
-            <Link className="pt-btn pt-btn--sm" to="/admin">
+            <Link className="pt-btn pt-btn--sm" to={hasRole(CONTROL_ROLES) ? '/control' : '/admin'}>
               Admin
             </Link>
           ) : null}

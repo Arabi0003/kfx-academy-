@@ -245,3 +245,87 @@ export async function completeRecovery(accessToken: string, newPassword: string)
     return { ok: false, message: NETWORK };
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Two-step verification (TOTP). The second factor is validated by the authentication backend:
+// the code is checked by Supabase Auth, which then issues a new session marked "aal2".
+// ---------------------------------------------------------------------------------------------
+export interface MfaFactor {
+  id: string;
+  factor_type: string;
+  status: string;
+}
+
+function claim(name: string): unknown {
+  const session = readSession();
+  if (!session) return undefined;
+  try {
+    const part = session.access_token.split('.')[1] ?? '';
+    return (JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown>)[name];
+  } catch {
+    return undefined;
+  }
+}
+
+/** The authentication level of the saved session: aal1 = password only, aal2 = password + authenticator. */
+export function currentAal(): string {
+  const v = claim('aal');
+  return typeof v === 'string' ? v : 'aal1';
+}
+
+export function currentSessionId(): string {
+  const v = claim('session_id');
+  return typeof v === 'string' ? v : '';
+}
+
+export async function listFactors(): Promise<MfaFactor[]> {
+  const token = await getAccessToken();
+  if (!token) return [];
+  const res = await call('/auth/v1/user', { method: 'GET', token });
+  const raw = res.ok && Array.isArray(res.data.factors) ? (res.data.factors as unknown[]) : [];
+  return raw
+    .map((f) => (typeof f === 'object' && f !== null ? (f as Record<string, unknown>) : {}))
+    .filter((f) => typeof f.id === 'string')
+    .map((f) => ({ id: String(f.id), factor_type: String(f.factor_type ?? ''), status: String(f.status ?? '') }));
+}
+
+export type EnrollResult = { ok: true; factorId: string; qr: string; secret: string } | { ok: false; message: string };
+
+/** Start registering an authenticator app. Abandoned, unfinished registrations are removed first. */
+export async function enrollTotp(): Promise<EnrollResult> {
+  if (!AUTH_CONFIGURED) return { ok: false, message: NOT_CONNECTED };
+  try {
+    const token = await getAccessToken();
+    if (!token) return { ok: false, message: 'Your session has expired. Please sign in again.' };
+    for (const f of await listFactors()) {
+      if (f.factor_type === 'totp' && f.status !== 'verified') await call(`/auth/v1/factors/${f.id}`, { method: 'DELETE', token });
+    }
+    const res = await call('/auth/v1/factors', { method: 'POST', token, body: JSON.stringify({ factor_type: 'totp', friendly_name: `KFX ${Date.now()}`, issuer: 'KFX Elite Control Center' }) });
+    const totp = (typeof res.data.totp === 'object' && res.data.totp !== null ? res.data.totp : {}) as Record<string, unknown>;
+    if (!res.ok || typeof res.data.id !== 'string' || typeof totp.qr_code !== 'string') {
+      return { ok: false, message: errorText(res.data, 'Could not start the authenticator setup. Two-step verification may not be enabled in Supabase (Authentication > Sign In / Providers > Multi-Factor).') };
+    }
+    return { ok: true, factorId: res.data.id, qr: totp.qr_code, secret: typeof totp.secret === 'string' ? totp.secret : '' };
+  } catch {
+    return { ok: false, message: NETWORK };
+  }
+}
+
+/** Check a 6-digit code. On success the saved session is replaced by the new two-step (aal2) session. */
+export async function verifyTotp(factorId: string, code: string): Promise<AuthResult> {
+  if (!AUTH_CONFIGURED) return { ok: false, message: NOT_CONNECTED };
+  try {
+    const token = await getAccessToken();
+    if (!token) return { ok: false, message: 'Your session has expired. Please sign in again.' };
+    const challenge = await call(`/auth/v1/factors/${factorId}/challenge`, { method: 'POST', token, body: '{}' });
+    if (!challenge.ok || typeof challenge.data.id !== 'string') return { ok: false, message: errorText(challenge.data, 'Could not start the verification. Please try again.') };
+    const res = await call(`/auth/v1/factors/${factorId}/verify`, { method: 'POST', token, body: JSON.stringify({ challenge_id: challenge.data.id, code }) });
+    if (!res.ok) return { ok: false, message: 'That code is not correct or has expired. Check your authenticator app and try again.' };
+    const session = sessionFrom(res.data);
+    if (!session) return { ok: false, message: 'Verification succeeded but no session was returned. Please sign in again.' };
+    writeSession(session);
+    return { ok: true, user: session.user };
+  } catch {
+    return { ok: false, message: NETWORK };
+  }
+}

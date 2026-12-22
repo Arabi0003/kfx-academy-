@@ -16,5 +16,7 @@ export async function fetchAccess(): Promise<Access | null> {
     phone: String(raw.phone ?? ''),
     status: String(raw.status ?? 'pending'),
     roles,
+    aal: String(raw.aal ?? 'aal1'),
+    sessionOk: raw.session_ok !== false,
   };
 }
